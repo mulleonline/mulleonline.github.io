@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>사진 아스키아트 변환기 - 점자 아트·텍스트 아트 무료로 만들기</title>
+<link rel="canonical" href="https://mulleonline.github.io/">
+<meta name="description" content="사진을 올리면 글자로 된 아스키아트로 바로 바꿔 주는 무료 변환기. 점자 도트, 블록, 70단계 정밀 세트 지원. 사진은 서버로 전송되지 않고 브라우저 안에서만 처리돼요.">
+<meta property="og:title" content="사진 → 아스키아트 변환기">
+<meta property="og:description" content="사진을 넣으면 글자 그림이 바로 만들어지는 무료 도구">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://mulleonline.github.io/">
+<!-- ▼ 애드센스 승인 후 아래 주석을 풀고 ca-pub-0000000000000000 을 내 게시자 ID로 바꾸세요 -->
+<!-- <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-0000000000000000" crossorigin="anonymous"></script> -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;600&display=swap" rel="stylesheet">
+<style>
+@font-face{font-family:"DVMono";src:url("https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/ttf/DejaVuSansMono.ttf") format("truetype");font-display:block}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101114);--ink:light-dark(#111111,#f2f2f2);--sub:light-dark(#f1f1ee,#1b1c21);--line:light-dark(#d9d9d4,#33343b);--mute:light-dark(#5b5b57,#a8a8ae);--acc:#2340ff;--acc2:light-dark(#2340ff,#7d8cff);--sun:#ffd400;--mono:"DVMono",ui-monospace,Menlo,Consolas,"DejaVu Sans Mono","Nanum Gothic Coding",monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Black Han Sans","IBM Plex Sans KR",sans-serif;font-weight:400;line-height:1.05;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+button,input,select{font:inherit;font-size:16px}
+button{min-height:44px;border-radius:10px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);padding:0 16px;cursor:pointer;font-weight:600}
+button:focus-visible,input:focus-visible,label:focus-within{outline:3px solid var(--acc);outline-offset:2px}
+a{color:var(--acc2)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--sun);color:#111}
+header .wrap{padding-block:22px 20px;display:flex;flex-wrap:wrap;gap:8px 24px;align-items:end;justify-content:space-between}
+header h1{font-size:clamp(32px,6vw,52px)}
+header p{margin:0;max-width:52ch;font-size:16px}
+</style>
+<header><div class="wrap">
+  <h1>사진 → 아스키아트</h1>
+  <p>사진을 끌어다 놓거나, 붙여넣거나, 골라 주세요. 글자만으로 그림이 바로 만들어져요.</p>
+</div></header>
+
+<style>
+.app{display:grid;gap:20px;padding-block:20px;grid-template-columns:minmax(0,1fr);grid-template-areas:"out" "ctl"}
+@media(min-width:900px){.app{grid-template-columns:340px minmax(0,1fr);grid-template-areas:"ctl out";align-items:start}.ctl{position:sticky;top:12px}}
+.out{grid-area:out;display:flex;flex-direction:column;gap:12px}
+.stage{position:relative;border-radius:14px;border:2px solid var(--line);min-height:300px;overflow:auto;padding:12px;display:flex;justify-content:center;align-items:flex-start}
+.stage.paper{background:#fff;color:#111}.stage.night{background:#0c0d10;color:#eaeaea}
+.stage.drag{border-color:var(--acc);border-style:dashed}
+#stageImg{max-width:100%;max-height:75vh;display:block;box-shadow:0 2px 12px rgba(0,0,0,.15)}
+#art{margin:0;font-family:var(--mono);line-height:1;white-space:pre;letter-spacing:0}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bar .meta{margin-left:auto;color:var(--mute);font-size:14px}
+.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+.note{font-size:13px;color:var(--mute);margin:0}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.on{opacity:1}
+#pngBox{display:none;border:2px solid var(--line);border-radius:14px;padding:12px}
+#pngBox img{max-width:100%;display:block;margin-top:8px;border-radius:6px}
+</style>
+<main class="wrap app">
+<section class="out" aria-label="결과">
+  <div id="stage" class="stage paper"><pre id="art" aria-label="아스키아트 결과"></pre><img id="stageImg" alt="아스키아트 이미지" hidden></div>
+  <p class="note" id="saveNote" hidden>이미지를 길게 누르거나 오른쪽 클릭해서 저장하세요. 저장되는 크기는 <b id="dimT"></b>예요.</p>
+  <p class="note" id="sampleNote">지금 보이는 건 예시 그림이에요. 내 사진을 넣으면 바로 바뀌어요.</p>
+  <div class="bar">
+    <button class="primary" id="copy">텍스트 복사</button>
+    <button id="png">PNG 이미지 만들기</button>
+    <button id="pick2">다른 사진</button>
+    <span class="meta" id="meta"></span>
+  </div>
+  <div class="ad" aria-label="광고">
+  <!-- 광고 자리: 애드센스에서 만든 광고 단위 코드를 이 주석 대신 붙여넣으세요 -->
+</div>
+  <div id="pngBox"><strong id="pngT">이미지가 만들어졌어요.</strong> <span class="note">이미지를 길게 누르거나 오른쪽 클릭해서 저장하세요.</span><img id="pngImg" alt="아스키아트 PNG"></div>
+</section>
+
+<style>
+.ctl{grid-area:ctl;display:flex;flex-direction:column;gap:16px;background:var(--sub);border-radius:14px;padding:16px}
+.drop{display:flex;gap:12px;align-items:center;border:2px dashed var(--line);border-radius:12px;padding:10px;cursor:pointer}
+.drop:hover{border-color:var(--acc)}
+.drop canvas{width:72px;height:72px;object-fit:cover;border-radius:8px;background:var(--bg);flex:none}
+.drop b{display:block}
+.drop span{font-size:13px;color:var(--mute)}
+.ctl h2{font-size:20px;margin-bottom:8px}
+.sets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.sets button{border:2px solid var(--line);font-weight:400;font-size:14px;padding:6px 8px;text-align:left;line-height:1.25;display:flex;flex-direction:column;justify-content:center}
+.sets button code{font-family:var(--mono);font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sets button[aria-pressed=true]{border-color:var(--acc);background:var(--acc);color:#fff}
+.sets button[aria-pressed=true] code{color:#dfe3ff}
+#use{width:100%;min-height:44px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px}
+.cr{display:flex;align-items:center;gap:8px;margin-top:6px}.cr input{width:5em;min-height:44px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px}
+#useNote{margin-top:6px}
+#custom{width:100%;min-height:44px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px;font-family:var(--mono);margin-top:6px}
+.rng{display:grid;grid-template-columns:5.5em minmax(0,1fr) 3em;align-items:center;gap:8px;font-size:15px}
+.rng output{text-align:right;font-variant-numeric:tabular-nums;color:var(--mute)}
+input[type=range]{width:100%;accent-color:var(--acc);height:32px}
+.tg{display:flex;flex-wrap:wrap;gap:6px}
+.tg label{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border-radius:10px;border:2px solid var(--line);background:var(--bg);cursor:pointer;font-size:15px}
+.tg input{accent-color:var(--acc);width:18px;height:18px}
+</style>
+<aside class="ctl" aria-label="설정">
+  <label class="drop" id="drop" for="file">
+    <canvas id="thumb" width="144" height="144"></canvas>
+    <div><b>사진 넣기</b><span>클릭해서 고르기 · 끌어다 놓기 · Ctrl+V 붙여넣기</span></div>
+  </label>
+  <input type="file" id="file" accept="image/*" hidden>
+
+  <div>
+    <h2>어디에 쓸 건가요?</h2>
+    <select id="use" aria-label="용도"></select>
+    <div class="cr" id="crRow" hidden><input type="number" id="rw" value="3" min="1" aria-label="가로 비율"><span>:</span><input type="number" id="rh" value="2" min="1" aria-label="세로 비율"></div>
+    <p class="note" id="useNote"></p>
+    <div id="fitBox" hidden>
+      <div class="tg" style="margin:8px 0"><label><input type="radio" name="fit" value="cover" checked>잘라서 맞추기</label><label><input type="radio" name="fit" value="contain">여백 넣기</label></div>
+      <div class="rng"><label for="px">가로 위치</label><input type="range" id="px" min="0" max="100" value="50"><output id="pxO">50</output></div>
+      <div class="rng"><label for="py">세로 위치</label><input type="range" id="py" min="0" max="100" value="50"><output id="pyO">50</output></div>
+    </div>
+  </div>
+
+  <div>
+    <h2>문자 세트</h2>
+    <div class="sets" id="sets"></div>
+    <input id="custom" value=" ·:+xX#█" aria-label="직접 입력 문자 (밝은 것부터 어두운 것 순서)" hidden>
+  </div>
+
+  <div>
+    <h2>조절</h2>
+    <div class="rng"><label for="cols">가로 글자</label><input type="range" id="cols" min="20" max="240" value="100"><output id="colsO">100</output></div>
+    <div class="rng"><label for="br">밝기</label><input type="range" id="br" min="-100" max="100" value="0"><output id="brO">0</output></div>
+    <div class="rng"><label for="ct">대비</label><input type="range" id="ct" min="-100" max="100" value="15"><output id="ctO">15</output></div>
+  </div>
+
+  <div class="tg">
+    <label><input type="checkbox" id="inv">반전</label>
+    <label><input type="checkbox" id="dith">디더링</label>
+    <label><input type="checkbox" id="color">컬러</label>
+    <label><input type="checkbox" id="dark">배경 어둡게</label>
+    <label><input type="checkbox" id="wide">SNS용 전각</label>
+  </div>
+  <button id="reset">설정 초기화</button>
+</aside>
+</main>
+
+<style>
+.ad{min-height:0;margin:8px 0}.ad:empty{display:none}
+.res{border-top:2px solid var(--line);padding-block:36px}
+.res h2{font-size:clamp(28px,4vw,40px);margin-bottom:6px}
+.res>.wrap>p{margin:0 0 20px;color:var(--mute);max-width:70ch}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.card{border:2px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:6px;background:var(--bg)}
+.card h3{margin:0;font-size:18px;display:flex;justify-content:space-between;gap:8px}
+.card h3 small{font-weight:400;color:var(--mute);font-size:13px}
+.card pre{margin:0;font-family:var(--mono);font-size:15px;background:var(--sub);padding:8px 10px;border-radius:8px;white-space:pre-wrap;word-break:break-all}
+.card p{margin:0;font-size:14px;color:var(--mute);flex:1}
+.card button{align-self:flex-start;min-height:40px;font-size:14px}
+.cols2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:28px;margin-top:36px}
+.tips{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px}
+.tips li{padding-left:18px;position:relative;max-width:70ch}
+.tips li::before{content:"";position:absolute;left:0;top:.6em;width:8px;height:8px;background:var(--acc);border-radius:2px}
+.links{display:flex;flex-direction:column;gap:10px;margin:0;padding:0;list-style:none}
+.links span{display:block;font-size:14px;color:var(--mute)}
+h3.sub{font-family:"Black Han Sans",sans-serif;font-weight:400;font-size:24px;margin:0 0 12px}
+</style>
+<section class="res"><div class="wrap">
+  <h2>아스키아트 자료 모음</h2>
+  <p>아스키아트는 밝기마다 "잉크 양"이 다른 글자를 골라 채우는 방식이에요. 아래는 많이 쓰는 문자 세트(밝기 단계표)예요. 왼쪽이 가장 밝고 오른쪽으로 갈수록 진해요. 카드를 누르면 바로 적용돼요.</p>
+  <div class="cards" id="cards"></div>
+
+  <div class="ad" aria-label="광고">
+  <!-- 광고 자리: 애드센스에서 만든 광고 단위 코드를 이 주석 대신 붙여넣으세요 -->
+</div>
+  <div class="cols2">
+    <div>
+      <h3 class="sub">잘 나오게 하는 요령</h3>
+      <ul class="tips">
+        <li>배경이 단순하고 명암이 뚜렷한 사진이 가장 잘 나와요. 인물은 얼굴 클로즈업, 제품은 흰 배경 사진을 추천해요.</li>
+        <li>줄이 맞으려면 고정폭 글꼴이 필요해요. 메모장, 코드 블록, 디스코드의 ``` 블록에 붙여넣으세요.</li>
+        <li>인스타그램·카카오톡처럼 일반 글꼴인 곳에는 <b>점자 도트</b>가 줄이 가장 잘 맞아요. 다른 세트를 쓰려면 <b>SNS용 전각</b>을 켜세요. 공백과 영문·기호를 한글과 같은 폭의 전각 문자(　＠＃)로 바꿔서 줄이 맞아요. 가로 20~35글자 정도가 휴대폰 한 줄에 들어가요.</li>
+        <li>글자는 세로로 긴 직사각형이라 그대로 두면 그림이 늘어나요. 이 도구는 글자 비율을 재서 자동으로 보정해요.</li>
+        <li>어두운 화면에 붙일 거면 <b>배경 어둡게</b>를 켜세요. 밝고 어두운 글자 배치가 뒤집혀서 맞춰져요.</li>
+        <li>그라데이션이 많은 사진은 디더링을 켜고, 로고나 선화는 끄는 게 깔끔해요.</li>
+        <li>티셔츠나 키링 같은 굿즈 그래픽으로 쓸 땐 <b>PNG 이미지 만들기</b>로 저장한 뒤 디자인 툴에서 쓰면 돼요.</li>
+      </ul>
+    </div>
+    <div>
+      <h3 class="sub">더 볼 자료</h3>
+      <ul class="links">
+        <li><a href="https://paulbourke.net/dataformats/asciiart/">Paul Bourke — Character representation of grey scale images</a><span>70단계·10단계 밝기표의 원조. 이 도구의 '정밀 70단계'가 여기서 왔어요.</span></li>
+        <li><a href="https://www.asciiart.eu/">ASCII Art Archive</a><span>사람이 직접 그린 아스키아트 수천 점을 주제별로 모아 둔 곳.</span></li>
+        <li><a href="https://en.wikipedia.org/wiki/ASCII_art">Wikipedia — ASCII art</a><span>역사와 종류(라인 아트, 블록, 텍스트 배너 등) 정리.</span></li>
+        <li><a href="https://en.wikipedia.org/wiki/Braille_Patterns">Unicode Braille Patterns</a><span>점자 도트 아트에 쓰는 256개 문자(U+2800~U+28FF) 표.</span></li>
+      </ul>
+    </div>
+  </div>
+</div></section>
+<style>
+footer{background:var(--sub);padding-block:24px;font-size:14px;color:var(--mute)}
+footer .wrap{display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between}
+footer nav{display:flex;gap:16px}
+</style>
+<footer><div class="wrap">
+  <span>사진은 서버로 전송되지 않고 내 브라우저 안에서만 변환돼요.</span>
+  <nav><a href="about.html">소개</a><a href="privacy.html">개인정보 처리방침</a></nav>
+</div></footer>
+<div id="toast" role="status"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const RAMPS=[
+ {id:'basic',name:'기본 10단계',chars:' .:-=+*#%@',note:'가장 많이 쓰는 표준 세트. 어디에 붙여도 무난해요.'},
+ {id:'bourke',name:'정밀 70단계',chars:" .'`^\",:;Il!i><~+_-?][}{1)(|\\/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$",note:'폴 버크가 정리한 70단계. 사진 디테일이 가장 잘 살아요.'},
+ {id:'braille',name:'점자 도트',chars:'⠀⠁⠃⠇⡇⣇⣧⣷⣿',braille:true,note:'한 글자에 점 8개(2×4). 같은 글자 수로 훨씬 촘촘하고, SNS에서도 줄이 잘 맞아요.'},
+ {id:'block',name:'블록',chars:' ░▒▓█',note:'유니코드 음영 블록. 픽셀아트처럼 묵직한 느낌.'},
+ {id:'short',name:'심플 5단계',chars:' .oO@',note:'굵고 포스터 같은 느낌. 작은 크기에서도 잘 읽혀요.'},
+ {id:'line',name:'부드러운 13단계',chars:' .,-~:;=!*#$@',note:'기호 위주로 그라데이션이 매끈해요.'},
+ {id:'binary',name:'0과 1',chars:' 01',note:'매트릭스 느낌. 디더링을 켜면 질감이 살아나요.'},
+ {id:'custom',name:'직접 입력',chars:'',note:'밝은 것 → 진한 것 순서로 글자를 입력하세요. 브랜드 이니셜도 돼요.'}
+];
+const USES=[
+ {id:'orig',name:'원본 비율 그대로',R:0,note:'사진 비율 그대로 만들어요.'},
+ {id:'kakao',name:'카톡·인스타 글로 붙이기',R:0,set:{ramp:'braille',cols:30,wide:false,dith:true},note:'점자 도트, 가로 30글자. 휴대폰 한 줄에 들어가고 줄도 맞아요.'},
+ {id:'discord',name:'디스코드 코드 블록',R:0,set:{cols:60,wide:false},note:'``` 안에 붙이면 줄이 맞아요. PC 화면 기준 60글자.'},
+ {id:'memo',name:'메모장·문서',R:0,set:{cols:120,wide:false},note:'고정폭 글꼴(D2Coding, Consolas 등)에서 보세요.'},
+ {id:'custom',name:'비율 직접 입력',R:0,note:'원하는 가로:세로 비율을 넣으세요.'}
+];
+function ratio(){const u=USES.find(x=>x.id==$('#use').value)||USES[0];if(u.id=='custom'){const a=+$('#rw').value,b=+$('#rh').value;return a>0&&b>0?a/b:0}return u.R}
+const DEF={cols:100,br:0,ct:15,inv:false,dith:false,color:false,dark:false,wide:false,ramp:'basic',use:'orig',fit:'cover',px:50,py:50,rw:3,rh:2};
+const S={src:null,ramp:'basic',text:'',lines:[],colors:null,A:.6};
+let saved={};try{saved=JSON.parse(localStorage.getItem('ascii-opts')||'{}')}catch(e){}
+const O=Object.assign({},DEF,saved);
+for(const k of ['cols','br','ct'])$('#'+k).value=O[k];
+for(const k of ['inv','dith','color','dark','wide'])$('#'+k).checked=O[k];
+S.ramp=O.ramp;
+$('#use').innerHTML=USES.map(u=>`<option value="${u.id}">${u.name}</option>`).join('');
+$('#use').value=USES.some(u=>u.id==O.use)?O.use:'orig';
+for(const k of ['px','py','rw','rh'])$('#'+k).value=O[k];
+(document.querySelector(`input[name=fit][value=${O.fit=='contain'?'contain':'cover'}]`)).checked=true;
+function useUI(){const u=USES.find(x=>x.id==$('#use').value)||USES[0];$('#useNote').textContent=u.note;$('#crRow').hidden=u.id!='custom';$('#fitBox').hidden=!ratio()}
+$('#use').addEventListener('change',()=>{const u=USES.find(x=>x.id==$('#use').value);if(u.set){if(u.set.cols)$('#cols').value=u.set.cols;if('wide' in u.set)$('#wide').checked=u.set.wide;if('dith' in u.set)$('#dith').checked=u.set.dith;if(u.set.ramp){useUI();setRamp(u.set.ramp);return}}useUI();go()});
+try{if(saved.custom)$('#custom').value=saved.custom}catch(e){}
+
+const esc=c=>c=='&'?'&amp;':c=='<'?'&lt;':c=='>'?'&gt;':c;
+$('#sets').innerHTML=RAMPS.map(r=>`<button data-r="${r.id}" aria-pressed="false">${r.name}<code>${(r.id=='custom'?'내 글자':r.chars.trim()||r.chars).split('').map(esc).join('')}</code></button>`).join('');
+$('#cards').innerHTML=RAMPS.filter(r=>r.id!='custom').map(r=>`<div class="card"><h3>${r.name}<small>${r.braille?'256가지 점 조합':r.chars.length+'단계'}</small></h3><pre>${r.chars.split('').map(esc).join('')}</pre><p>${r.note}</p><button data-r="${r.id}">이 세트로 변환</button></div>`).join('');
+document.addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;setRamp(b.dataset.r);if(b.closest('.card'))$('#stage').scrollIntoView({behavior:'smooth',block:'start'})});
+function setRamp(id){S.ramp=id;document.querySelectorAll('#sets [data-r]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.r==id));$('#custom').hidden=id!='custom';go()}
+
+const meas=document.createElement('canvas').getContext('2d');
+const MONO=getComputedStyle(document.documentElement).getPropertyValue('--mono');
+function charW(chars){meas.font='100px '+MONO;let m=0;for(const c of new Set(chars))m=Math.max(m,meas.measureText(c).width);return(m||60)/100}
+
+const work=document.createElement('canvas'),wx=work.getContext('2d',{willReadFrequently:true});
+function render(){
+ if(!S.src)return;
+ const cols=+$('#cols').value,br=+$('#br').value,ct=+$('#ct').value,inv=$('#inv').checked,dith=$('#dith').checked,color=$('#color').checked,dark=$('#dark').checked;
+ const r=RAMPS.find(x=>x.id==S.ramp);
+ let chars=r.id=='custom'?($('#custom').value||' #'):r.chars;
+ if(chars.length<2)chars=' '+chars;
+ const wide=$('#wide').checked&&!r.braille;
+ if(wide)chars=[...chars].map(c=>c==' '?'\u3000':c>'!'&&c<'\x7f'?String.fromCharCode(c.charCodeAt(0)+0xFEE0):c).join('');
+ $('#art').style.fontFamily=wide?'"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif':'';
+ const sw=S.src.width,sh=S.src.height;
+ const A=charW(r.braille?'⣿':chars);S.A=A;
+ const R=ratio()||sw/sh;S.R=ratio();
+ const rows=Math.max(1,Math.round(cols*A/R));
+ const w=r.braille?cols*2:cols,h=r.braille?rows*4:rows;
+ work.width=w;work.height=h;wx.clearRect(0,0,w,h);wx.fillStyle=dark?'#000':'#fff';wx.fillRect(0,0,w,h);
+ const fm=document.querySelector('input[name=fit]:checked').value,sc=(fm=='contain'?Math.min:Math.max)(1/sw,1/R/sh),dw=sw*sc,dh=sh*sc,px=+$('#px').value/100,py=+$('#py').value/100;
+ wx.drawImage(S.src,(1-dw)*px*w,(1/R-dh)*py*R*h,dw*w,dh*R*h);
+ const d=wx.getImageData(0,0,w,h).data;
+ const f=(259*(ct*2.55+255))/(255*(259-ct*2.55));
+ const v=new Float32Array(w*h);
+ for(let i=0;i<w*h;i++){let L=.299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2];L=f*(L-128)+128+br*1.28;L=Math.min(255,Math.max(0,L))/255;let ink=dark?L:1-L;if(inv)ink=1-ink;v[i]=ink}
+ const n=r.braille?2:chars.length;
+ const q=new Uint8Array(w*h);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;const val=Math.min(1,Math.max(0,v[i]));const k=Math.round(val*(n-1));q[i]=k;
+  if(dith){const e=v[i]-k/(n-1);if(x+1<w)v[i+1]+=e*7/16;if(y+1<h){if(x>0)v[i+w-1]+=e*3/16;v[i+w]+=e*5/16;if(x+1<w)v[i+w+1]+=e/16}}}
+ const lines=[],cl=color?[]:null;
+ const bits=[[1,8],[2,16],[4,32],[64,128]];
+ for(let y=0;y<rows;y++){let s='';const row=color?[]:null;
+  for(let x=0;x<cols;x++){let ch,px,py;
+   if(r.braille){let b=0;for(let dy=0;dy<4;dy++)for(let dx=0;dx<2;dx++)if(q[(y*4+dy)*w+x*2+dx])b|=bits[dy][dx];ch=String.fromCharCode(0x2800+b);px=x*2;py=y*4+1}
+   else{ch=chars[q[y*w+x]];px=x;py=y}
+   s+=ch;if(color){const j=(py*w+px)*4;row.push(`rgb(${d[j]},${d[j+1]},${d[j+2]})`)}}
+  lines.push(s);if(color)cl.push(row)}
+ S.lines=lines;S.colors=cl;S.text=lines.join('\n');S.dark=dark;
+ const art=$('#art');
+ if(color)art.innerHTML=lines.map((l,y)=>[...l].map((c,x)=>`<span style="color:${cl[y][x]}">${esc(c)}</span>`).join('')).join('\n');
+ else art.textContent=S.text;
+ $('#stage').className='stage '+(dark?'night':'paper');
+ fit();imgMode();
+ $('#meta').textContent=`${cols} × ${rows}글자`+(S.R?' · '+$('#use').selectedOptions[0].textContent:'');
+}
+function fit(){const st=$('#stage');const cols=+$('#cols').value;const fs=Math.max(3,Math.min(16,(st.clientWidth-28)/(cols*S.A)));$('#art').style.fontSize=fs.toFixed(2)+'px'}
+const ro=new ResizeObserver(fit);ro.observe($('#stage'));
+
+let raf=0;
+function go(){for(const k of ['cols','br','ct','px','py'])$('#'+k+'O').textContent=$('#'+k).value;
+ cancelAnimationFrame(raf);raf=requestAnimationFrame(render);$('#pngBox').style.display='none';
+ try{localStorage.setItem('ascii-opts',JSON.stringify({cols:+$('#cols').value,br:+$('#br').value,ct:+$('#ct').value,inv:$('#inv').checked,dith:$('#dith').checked,color:$('#color').checked,dark:$('#dark').checked,wide:$('#wide').checked,use:$('#use').value,fit:document.querySelector('input[name=fit]:checked').value,px:+$('#px').value,py:+$('#py').value,rw:+$('#rw').value,rh:+$('#rh').value,ramp:S.ramp,custom:$('#custom').value}))}catch(e){}}
+document.querySelectorAll('.ctl input').forEach(el=>el.addEventListener('input',go));
+$('#reset').addEventListener('click',()=>{$('#use').value='orig';for(const k of ['px','py','rw','rh'])$('#'+k).value=DEF[k];document.querySelector('input[name=fit][value=cover]').checked=true;useUI();for(const k of ['cols','br','ct'])$('#'+k).value=DEF[k];for(const k of ['inv','dith','color','dark','wide'])$('#'+k).checked=DEF[k];setRamp('basic')});
+
+function thumb(src){const t=$('#thumb').getContext('2d');const s=Math.min(src.width,src.height);t.clearRect(0,0,144,144);t.drawImage(src,(src.width-s)/2,(src.height-s)/2,s,s,0,0,144,144)}
+function load(file){if(!file||!file.type.startsWith('image/'))return toast('이미지 파일을 넣어 주세요');
+ const url=URL.createObjectURL(file);const im=new Image();
+ im.onload=()=>{const c=document.createElement('canvas');const sc=Math.min(1,1600/Math.max(im.width,im.height));c.width=Math.round(im.width*sc);c.height=Math.round(im.height*sc);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(url);S.src=c;thumb(c);$('#sampleNote').hidden=true;go()};
+ im.onerror=()=>toast('이 사진은 열 수 없어요');im.src=url}
+$('#file').addEventListener('change',e=>{load(e.target.files[0]);e.target.value=''});
+$('#pick2').addEventListener('click',()=>$('#file').click());
+for(const el of [$('#stage'),$('#drop')]){
+ el.addEventListener('dragover',e=>{e.preventDefault();$('#stage').classList.add('drag')});
+ el.addEventListener('dragleave',()=>$('#stage').classList.remove('drag'));
+ el.addEventListener('drop',e=>{e.preventDefault();$('#stage').classList.remove('drag');load(e.dataTransfer.files[0])})}
+document.addEventListener('paste',e=>{if(e.target.id=='custom')return;const it=[...(e.clipboardData?.items||[])].find(i=>i.type.startsWith('image/'));if(it){e.preventDefault();load(it.getAsFile())}});
+
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),1800)}
+$('#copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(S.text);toast('복사했어요')}catch(e){const rg=document.createRange();rg.selectNodeContents($('#art'));const sel=getSelection();sel.removeAllRanges();sel.addRange(rg);toast('선택했어요. Ctrl+C로 복사하세요')}});
+function makePNG(){
+ const rows=S.lines.length,cols=+$('#cols').value,u=USES.find(x=>x.id==$('#use').value)||USES[0],Rr=S.R;
+ const c=document.createElement('canvas'),x=c.getContext('2d');let fs,TW,TH;
+ if(Rr){[TW,TH]=u.size||(Rr>=1?[1920,Math.round(1920/Rr)]:[Math.round(1920*Rr),1920]);fs=Math.min(TW*.92/(cols*S.A),TH*.92/rows)}
+ else fs=Math.max(8,Math.min(20,Math.floor(2400/(cols*S.A))));
+ x.font=fs+'px '+MONO;const cw=x.measureText(S.lines[0]?.[0]||'M').width||fs*S.A;
+ if(!Rr){TW=Math.ceil(cols*cw+fs*2);TH=Math.ceil(rows*fs+fs*2)}
+ c.width=TW;c.height=TH;const ox=(TW-cols*cw)/2,oy=(TH-rows*fs)/2;
+ x.fillStyle=S.dark?'#0c0d10':'#ffffff';x.fillRect(0,0,TW,TH);x.font=fs+'px '+MONO;x.textBaseline='top';x.fillStyle=S.dark?'#eaeaea':'#111111';
+ S.lines.forEach((l,y)=>{if(S.colors)[...l].forEach((ch,i)=>{x.fillStyle=S.colors[y][i];x.fillText(ch,ox+i*cw,oy+y*fs)});else x.fillText(l,ox,oy+y*fs)});
+ return {url:c.toDataURL('image/png'),TW,TH}}
+const isImg=()=>{const u=USES.find(x=>x.id==$('#use').value)||USES[0];return !!u.size||(u.id=='custom'&&!!ratio())};
+$('#png').addEventListener('click',()=>{const o=makePNG();$('#pngT').textContent=`이미지가 만들어졌어요 (${o.TW}×${o.TH})`;$('#pngImg').src=o.url;$('#pngBox').style.display='block';$('#pngBox').scrollIntoView({behavior:'smooth',block:'nearest'})});
+function imgMode(){const on=isImg();$('#art').hidden=on;$('#stageImg').hidden=!on;$('#saveNote').hidden=!on;$('#copy').hidden=on;$('#png').hidden=on;
+ if(on){const o=makePNG();$('#stageImg').src=o.url;$('#dimT').textContent=`${o.TW}×${o.TH}`;$('#pngBox').style.display='none'}}
+
+// 예시 그림
+const ex=document.createElement('canvas');ex.width=640;ex.height=420;const g=ex.getContext('2d');
+let gr=g.createLinearGradient(0,0,0,420);gr.addColorStop(0,'#2b4cff');gr.addColorStop(.6,'#ff9a5a');gr.addColorStop(1,'#ffd400');g.fillStyle=gr;g.fillRect(0,0,640,420);
+gr=g.createRadialGradient(400,170,10,400,170,90);gr.addColorStop(0,'#fff8d0');gr.addColorStop(1,'#ff6a2b');g.fillStyle=gr;g.beginPath();g.arc(400,180,90,0,7);g.fill();
+g.fillStyle='#1a1446';g.beginPath();g.moveTo(0,420);g.lineTo(0,290);g.lineTo(120,190);g.lineTo(230,280);g.lineTo(330,220);g.lineTo(470,320);g.lineTo(560,250);g.lineTo(640,300);g.lineTo(640,420);g.fill();
+g.fillStyle='#0b0820';g.beginPath();g.moveTo(0,420);g.lineTo(0,350);g.lineTo(180,300);g.lineTo(360,370);g.lineTo(520,330);g.lineTo(640,360);g.lineTo(640,420);g.fill();
+g.fillStyle='#fff';g.font='bold 64px sans-serif';g.fillText('ASCII',36,100);
+S.src=ex;thumb(ex);useUI();setRamp(S.ramp);
+try{document.fonts.load('16px DVMono','@░█').then(()=>go(),()=>{})}catch(e){}
+}
+</script>
+</body>
+</html>
