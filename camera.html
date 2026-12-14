@@ -45,6 +45,13 @@ input[type=range]{flex:1;accent-color:var(--acc);height:32px}
 #shot small{color:#aaa;text-align:center}
 #toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);background:#fff;color:#111;padding:8px 16px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
 #toast.on{opacity:1}
+body.light{background:#fff;color:#111}
+body.light .top{background:linear-gradient(#fffd,#fff0)}body.light .top a{color:#111}
+body.light .bot{background:linear-gradient(#fff0,#fffe 35%)}
+body.light .pill,body.light .ic{background:#0000001a;color:#111}
+body.light .pill[aria-pressed=true],body.light .ic[aria-pressed=true]{background:var(--acc)}
+body.light .row label{color:#555}
+body.light .shut{border-color:#111;background:#0000001a}body.light .shut::after{background:#111}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -92,7 +99,6 @@ input[type=range]{flex:1;accent-color:var(--acc);height:32px}
 {
 const $=s=>document.querySelector(s);
 const SETS=[
- {n:'기본',c:' .:-=+*#%@'},
  {n:'정밀',c:" .'`^\",:;Il!i><~+_-?][}{1)(|\\/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$"},
  {n:'점자',c:'',b:true},
  {n:'블록',c:' ░▒▓█'},
@@ -101,9 +107,9 @@ const SETS=[
  {n:'기호',c:' .,-~:;=!*#$@'}
 ];
 let S={set:0,cols:70,inv:false,col:false,face:'environment',pause:false};
-try{Object.assign(S,JSON.parse(localStorage.getItem('asciicam')||'{}'))}catch(e){}
-S.pause=false;
-const save=()=>{try{localStorage.setItem('asciicam',JSON.stringify(S))}catch(e){}};
+try{Object.assign(S,JSON.parse(localStorage.getItem('asciicam2')||'{}'))}catch(e){}
+S.pause=false;if(!(S.set>=0&&S.set<SETS.length))S.set=0;
+const save=()=>{try{localStorage.setItem('asciicam2',JSON.stringify(S))}catch(e){}};
 
 const v=$('#v'),out=$('#out'),ox=out.getContext('2d');
 const smp=document.createElement('canvas'),sx=smp.getContext('2d',{willReadFrequently:true});
@@ -117,7 +123,7 @@ function ui(){
  $('#cols').value=S.cols;$('#colsO').textContent=S.cols;
 }
 $('#sets').onclick=e=>{const b=e.target.closest('[data-i]');if(b){S.set=+b.dataset.i;save();ui()}};
-$('#inv').onclick=()=>{S.inv=!S.inv;save();ui()};
+$('#inv').onclick=()=>{S.inv=!S.inv;save();ui();document.body.classList.toggle('light',S.inv)};
 $('#col').onclick=()=>{S.col=!S.col;save();ui()};
 $('#pause').onclick=()=>{S.pause=!S.pause;ui()};
 $('#cols').oninput=e=>{S.cols=+e.target.value;save();ui()};
@@ -168,8 +174,8 @@ function render(){
    else{ch=set.c[Math.min(n-1,Math.round(val[y*w+x]*(n-1)))];px=x;py=y}
    s+=ch;if(cr){const j=(py*w+px)*4;cr.push(`rgb(${d[j]},${d[j+1]},${d[j+2]})`)}}
   lines.push(s);if(cols)cols.push(cr)}
- ox.fillStyle='#000';ox.fillRect(0,0,W,H);
- ox.font=fs+'px '+MONO;ox.textBaseline='top';ox.fillStyle='#f2f2f2';
+ ox.fillStyle=S.inv?'#fff':'#000';ox.fillRect(0,0,W,H);
+ ox.font=fs+'px '+MONO;ox.textBaseline='top';ox.fillStyle=S.inv?'#111':'#f2f2f2';
  const x0=(W-S.cols*cw)/2,y0=(H-rows*fs)/2;
  for(let y=0;y<rows;y++){
   if(!cols&&!br){ox.fillText(lines[y],x0,y0+y*fs);continue}
@@ -195,7 +201,7 @@ $('#save').onclick=async()=>{
 $('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(lines.join('\n'));toast('복사했어요')}catch(e){toast('복사하지 못했어요')}};
 
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&stream){stream.getTracks().forEach(t=>t.stop());stream=null}else if(!document.hidden&&$('#start').hidden){cam().catch(()=>{})}});
-ui();
+ui();document.body.classList.toggle('light',S.inv);
 }
 </script>
 </body>
